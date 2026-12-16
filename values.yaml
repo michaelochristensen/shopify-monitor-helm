@@ -69,3 +69,21 @@ proshopWatch:
     - productId: "3519997"
       url: https://www.proshop.dk/Pokemon/Pokemon-Ditto-Premium-Collection-30th-Celebration/3519997
       itemTitle: "Pokemon Ditto Premium Collection 30th Celebration"
+
+# Watcher for the gaveklubben.dk catalogue: reads the store's tRPC API and
+# posts to Discord when new products appear or when prices / before-prices
+# change. The first run (or a run without saved state) silently saves a
+# baseline instead of alerting.
+gaveklubbenWatch:
+  enabled: true
+  image: badouralix/curl-jq:latest
+  intervalSeconds: 300
+  baseUrl: https://a58uy1lh5t1oilb67l0gaveklubben.dk
+  webhook: https://discord.com/api/webhooks/1462395886322581717/mlq2JoaJ3dbh1iJAaJwkoKFKY-CoBdd-haBYnM7i_dEW7XmYD5tDanV2AIqiK3DsBnvw
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 300m
+      memory: 512Mi

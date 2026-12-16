@@ -72,6 +72,44 @@ under `proshopWatch` in `values.yaml`; add a product under
 `proshopWatch.targets` with `productId`, `url` and `itemTitle`, then render and
 apply again.
 
+## gaveklubben.dk catalogue watcher
+
+`templates/gaveklubben-watch.yaml` watches the whole Gaveklubben catalogue and
+posts to Discord when **new products** appear or when a **price / before-price
+(RRP) changes**. It uses the store's own tRPC API, which returns all ~513
+products in one call:
+
+```
+GET /api/trpc/products.list?batch=1&input=...
+   {"0":{"json":{ ... "limit":1000,"take":1000,"offset":0,"skip":0 ... },
+         "meta":{...},"v":1}}
+```
+
+The `meta` block is required (the API answers HTTP 400 without it). For each
+product the current price is the lowest `variants[].calculated_price.calculated_amount`
+and the before-price is `variants[].metadata.recommended_retail_prices.DKK`.
+
+The watcher (`scripts/gaveklubben-watch.sh`) polls every
+`gaveklubbenWatch.intervalSeconds` (default 300 s), saves a TSV snapshot in
+`/state` (emptyDir; lost on pod restart) and compares against it:
+
+| Event | Detection | Discord message |
+|---|---|---|
+| new product | id not in previous snapshot | 🆕 title, brand, price, before-price, saving, % and link |
+| price drop | price or before-price lower | 📉 old → new price, % change, before-price change, link |
+| price rise | price or before-price higher | 📈 old → new price, % change, before-price change, link |
+
+Messages are plain embeds without pings (`allowed_mentions.parse = []`), max 15
+products per message, sent to `gaveklubbenWatch.webhook`. The first run (or a
+run without a saved snapshot, e.g. after a pod restart) silently stores a
+baseline, so it never spams "new product" for the existing catalogue. If a
+Discord post fails the snapshot is not advanced, so the change is retried on
+the next poll.
+
+For testing: `DETECT_ONLY=1` prints the number of fetched products,
+`DRY_RUN=1` logs the payloads instead of posting, `RUN_ONCE=1` runs one cycle.
+Settings live under `gaveklubbenWatch` in `values.yaml`.
+
 ## Applying manifests with Danish characters
 
 `helm template ... | kubectl apply -f -` from PowerShell mangles UTF-8 (all
